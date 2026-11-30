@@ -69,6 +69,12 @@ with open("deep_2.py") as f:
 with open("hold.py") as f:
     exec(f.read())
 
+with open("market_data.py") as f:
+    exec(f.read())
+
+with open("update.py") as f:
+    exec(f.read())
+
 # 12. Endpoint to Fetch All settled trades
 @app.get("/settled_trades")
 async def settled_trades(ticker: str):
