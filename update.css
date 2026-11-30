@@ -1,0 +1,36 @@
+/* Scrollable container for the main content area */
+html,
+body {
+  margin: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Scrollable container for the main content area */
+.scrollable-content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 20px 36px 48px;
+  scroll-behavior: smooth;
+}
+
+/* collapsible header */
+.upload-box {
+  width: 100%;
+  background: #252525;
+  color: #e0e0e0;
+  border-radius: 6px;
+  padding: 8px 12px;
+}
+
+.upload-box summary {
+  cursor: pointer;
+}
+
+.upload-body {
+  padding-top: 10px;
+}

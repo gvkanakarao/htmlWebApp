@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>KK/Deep</title>
+
+    <link rel="stylesheet" href="header.css" />
+    <link rel="stylesheet" href="update.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <a id="home" href="index.html" class="home-btn">🏠</a>
+      <a href="#top" class="home-btn" style="margin-left: auto">🔝</a>
+    </header>
+    <main class="scrollable-content">
+      <details class="upload-box">
+        <summary>Expand here to upload files</summary>
+        <div class="upload-body">
+          <form id="syncForm" method="POST" enctype="multipart/form-data">
+            <select id="tableSelect" name="table_name" required>
+              <option value="">Select</option>
+              <option value="stock_cat">stock_cat</option>
+              <option value="current_holdings">current_holdings</option>
+              <option value="raw_trades">raw_trades</option>
+              <option value="settled_trades">settled_trades</option>
+            </select>
+
+            <div id="uploadControls">
+              <input
+                type="file"
+                id="fileInput"
+                name="file"
+                accept=".csv,.xlsx,.xls"
+                required
+              />
+              <button type="submit">Upload</button>
+            </div>
+          </form>
+        </div>
+      </details>
+      <details class="upload-box">
+        <summary>Expand here to download files</summary>
+        <div class="upload-body">
+          <form id="downloadForm" method="GET">
+            <select id="down_tableSelect" name="table_name" required>
+              <option value="">Select</option>
+              <option value="stock_cat">stock_cat</option>
+              <option value="current_holdings">current_holdings</option>
+              <option value="raw_trades">raw_trades</option>
+              <option value="settled_trades">settled_trades</option>
+              <!-- Add more table options here later -->
+            </select>
+
+           
+              <button type="submit">Download</button>
+            </div>
+          </form>
+        </div>
+      </details>
+    </main>
+    <script src="update.js"></script>
+  </body>
+</html>
