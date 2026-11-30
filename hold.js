@@ -1,4 +1,7 @@
 const BACKEND_URL = "https://stock-tracker-api-7snp.onrender.com";
+
+const mktButton = document.getElementById("Mkt_button");
+const mktStamp = document.getElementById("mkt_stamp");
 // Create Object constructors for cards
 function HoldingCard({
   symbol = "",
@@ -133,17 +136,16 @@ async function holdings_data() {
   try {
     const response = await fetch(`${BACKEND_URL}/all/holdings_data`);
     if (response.ok) {
-      const { hold, top_metrics} = await response.json(); //{"hold":hold, "top_metrics" : [invested,currentVal]}
+      const { hold, top_metrics,refreshed } = await response.json(); //{"hold":hold, "top_metrics" : [invested,currentVal]}
 
       addCards(hold);
-      add_top_metrics_labels(top_metrics, "", ""); //For time being, labels under FF_refresh, Mkt_refresh tabs empty
-      // console.log(top_metrics);
-      // console.log(cats);
+      add_top_metrics_labels(top_metrics, refreshed, ""); //For time being, labels under FF_refresh, Mkt_refresh tabs empty
     }
   } catch (error) {
     console.error("Failed to load Holdings data:", error);
   }
 }
+
 function addCards(tick_list) {
   let no_FF = 0;
   let no_nFF = 0;
@@ -200,8 +202,42 @@ function add_top_metrics_labels(metrics, mkt, ff) {
     `${metrics[1].toFixed(0)}`;
   document.getElementById("hold_PnL").innerHTML = pnl;
   document.getElementById("hold_PnL_percent").innerHTML = pnl_percent;
-  document.getElementById("mkt_stamp").innerHTML = mkt[1];
-  document.getElementById("FF_stamp").innerHTML = ff[1];
+  document.getElementById("mkt_stamp").innerHTML = mkt;
+  document.getElementById("FF_stamp").innerHTML = ff;
 }
 
+function get_category(ticker, cat) {
+  let cat_list = JSON.parse(cat);
+  const match =
+    cat_list.find((item) => item.tick_name === ticker)?.category ?? "Not Found";
+  return match;
+}
 holdings_data();
+// implementing market refresh
+if (mktButton) {
+  mktButton.addEventListener("click", async () => {
+    const originalHtml = mktButton.innerHTML;
+    mktButton.disabled = true;
+    mktButton.innerHTML = `<span class="icon-blue">⏳</span> Refreshing...`;
+
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/refresh-market-data`, {
+        method: "POST",
+      });
+      const text = await res.text();
+      const data = text ? JSON.parse(text) : {};
+
+      if (!res.ok) {
+        throw new Error(data.detail || `Refresh failed (${res.status})`);
+      }
+
+      holdings_data();
+      alert(`Upadated ${data.updated} records. Failed are ${data.failed}`)
+    } catch (err) {
+      alert(`Market refresh error: ${err.message}`);
+    } finally {
+      mktButton.disabled = false;
+      mktButton.innerHTML = originalHtml;
+    }
+  });
+}
