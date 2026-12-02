@@ -8,6 +8,7 @@ import libsql_client
 from datetime import datetime
 import pandas as pd
 from pyxirr import xirr
+import io
 
 # Load local environment variables
 load_dotenv()
