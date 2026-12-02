@@ -13,6 +13,7 @@ async def upload_table(
     #no_na = df.isna.sum().sum()
     # if no_na > 0:
     #     return f"NAs present are {no_na}"
+    df = df.replace(r"^\s*$", pd.NA, regex=True).dropna(how="all")
     id_cols = [col for col in df.columns if "_id" in col]
     if id_cols:
         df = df.drop(columns=id_cols, errors="ignore")
