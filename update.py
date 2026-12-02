@@ -17,6 +17,16 @@ async def upload_table(
     id_cols = [col for col in df.columns if "_id" in col]
     if id_cols:
         df = df.drop(columns=id_cols, errors="ignore")
+    date_cols = [col for col in df.columns if "_date" in col]
+    
+    for col in date_cols:
+        parsed = pd.to_datetime(
+        df["trade_date"],
+        format="mixed",
+        dayfirst=True,
+        errors="coerce",)
+        df[col] = parsed.dt.strftime("%Y-%m-%d").where(parsed.notna(), None)
+        
 
     df = df.map(lambda x: str(x).strip().upper())
     
