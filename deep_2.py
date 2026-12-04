@@ -88,10 +88,10 @@ async def all_data_for_tickersss(ticker: str):
     except Exception:
         pass
 
-    return {"invested":format_inr(invested),
-             "tot_realized":format_inr(tot_realized), 
-             "unrealized":format_inr(unrealized), 
-             "total_pnl":format_inr(total_pnl),
+    return {"invested":invested,
+             "tot_realized":tot_realized, 
+             "unrealized":unrealized, 
+             "total_pnl":total_pnl,
             "xirr_val":xirr_val, 
             "chart_json":chart_json,
 
@@ -105,11 +105,3 @@ async def all_data_for_tickersss(ticker: str):
             "table_data":table_data,
             "existing_comment":existing_comment,
             "existing_announcement":existing_announcement}
-
-def format_inr(number,decimals=0):
-    s, *d = str(number).partition(".")
-    # Group last 3 digits, then group remaining digits in pairs of 2
-    r = ",".join([s[max(i - 2, 0):i] for i in range(len(s) - 3, 0, -2)][::-1] + [s[-3:]])
-    if decimals:
-      return f"{r}" if not d[1] else f"₹{r}.{d[1][:decimals]}"
-    return f"{r}"

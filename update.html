@@ -6,7 +6,9 @@
     <title>KK/Deep</title>
 
     <link rel="stylesheet" href="header.css" />
+    <link rel="stylesheet" href="deep.css" />
     <link rel="stylesheet" href="update.css" />
+    
   </head>
   <body>
     <header class="app-header">
@@ -54,6 +56,36 @@
 
            
               <button type="submit">Download</button>
+            </div>
+          </form>
+        </div>
+      </details>
+      <details class="upload-box">
+        <summary>Expand here to Sync Data from Raw_trades</summary>
+        <div class="upload-body">       
+              <button id = "syncDataBtn" type="button">Sync_data</button>
+            </div>
+          </form>
+        </div>
+      </details>
+      <details class="upload-box">
+        <summary >Expand here See and Edit Category Data</summary>
+        <div class="upload-body">
+          <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>S.no</th>
+                    <th>Ticker</th>
+                    <th>Category</th>
+                    <th>y_symbol</th>
+                  </tr>
+                </thead>
+                <tbody id="catTableBody">
+                  <!-- Rows will be populated via JS -->
+                </tbody>
+              </table>       
+              <button id = "saveCatDataBtn" type="button">Update</button>
             </div>
           </form>
         </div>

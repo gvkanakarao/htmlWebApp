@@ -1,4 +1,4 @@
-const BACKEND_URL = "https://stock-tracker-api-7snp.onrender.com";
+const BACKEND_URL = "http://127.0.0.1:8000";
 
 document.addEventListener("DOMContentLoaded", () => {
   // 1. Toggle buttons (safely inside DOMContentLoaded)
@@ -115,12 +115,12 @@ document.addEventListener("DOMContentLoaded", () => {
         console.error(`invested value is ${invested}`);
         notesInput.value = existing_comment || "";
         catalystsInput.value = existing_announcement || "";
-        if (metricInvested) metricInvested.textContent = invested || "-";
+        if (metricInvested) metricInvested.textContent = formatMetric(invested) || "-";
         if (metricRealizedPL)
-          metricRealizedPL.textContent = tot_realized || "-";
+          metricRealizedPL.textContent = formatMetric(tot_realized) || "-";
         if (metricUnrealizedPL)
-          metricUnrealizedPL.textContent = unrealized || "-";
-        if (metricTotalPL) metricTotalPL.textContent = total_pnl || "-";
+          metricUnrealizedPL.textContent = formatMetric(unrealized) || "-";
+        if (metricTotalPL) metricTotalPL.textContent = formatMetric(total_pnl) || "-";
         if (metricXirr) metricXirr.textContent = xirr_val || "-";
         if (badge) {
           set_badge_string(
@@ -181,10 +181,10 @@ document.addEventListener("DOMContentLoaded", () => {
         (row, index) => `
           <tr>
           <td>${row.tx_no ?? index + 1}</td>
-           <td>${formatDate(row["Buy Date"])}</td>
           <td>${formatDate(row["Sell Date"])}</td>
-          <td>${row["Buy Price"]}</td>
+          <td>${formatDate(row["Buy Date"])}</td>
           <td>${row["Sell Price"]}</td>
+          <td>${row["Buy Price"]}</td>
           <td>${row["Qty"]}</td>
           <td>${row["P&L"]}</td>
         </tr>`,
@@ -264,3 +264,26 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 });
+
+//Helper function to top metrics, no deciaml values and with commas
+function formatMetric(d){
+  if (!d) return "N/A";
+  
+  let num =""
+  d = Number(d).toFixed(0);
+  let positive = d > 0 ? true : false;
+  d = Math.abs(d);
+  d_str = d.toString();
+  if (d > 999) {
+    num = "," + String(d % 1000).padStart(3,"0");
+    d = Math.floor(d / 1000);
+    do {
+      num = "," + String(d % 100).padStart(2,"0") + num; } while ((d = Math.floor(d / 100)) > 0);
+    if (num[0] == ",")
+    num =  num.slice(1);
+    if (num[0] == "0")
+    num =  num.slice(1);
+    return positive ? "₹" + num + "/-" : "-₹" + num + "/-";
+  }
+  return positive ? "₹" + d + "/-" : "-₹" + d + "/-";
+};

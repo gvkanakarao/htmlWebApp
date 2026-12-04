@@ -1,4 +1,4 @@
-const BACKEND_URL = "https://stock-tracker-api-7snp.onrender.com";
+const BACKEND_URL = "http://127.0.0.1:8000";
 
 const mktButton = document.getElementById("Mkt_button");
 const mktStamp = document.getElementById("mkt_stamp");
@@ -69,7 +69,7 @@ function createStockCard(stock) {
           <strong>PnL:</strong> <span class="${pnlClass}">${stock.pnl_pct.toFixed(1) + "%"}</span>
         </p>
         <p class="stat-line"><strong>Buy Price:</strong> ${stock.buyPrice.toFixed(1)}</p>
-        <p class="stat-line"><strong>Invested:</strong> ${stock.invested.toFixed(0)}</p>
+        <p class="stat-line"><strong>Invested: ${formatMetric(stock.invested)}</strong></p>
         <p class="stat-sub">${stock.ff_str}</p>
       </div>
 
@@ -89,7 +89,7 @@ function createStockCard(stock) {
 
       <div class="card-col-market">
         <div class="market-top-row">
-          <span class="ltp-text">LTP: ₹${stock.ltp.toFixed(2)}</span>
+          <span class="ltp-text">LTP: ₹${Number(stock.ltp).toFixed(2)}</span>
           <button class="btn-card">Gemini</button>
         </div>
 
@@ -136,8 +136,14 @@ async function holdings_data() {
   try {
     const response = await fetch(`${BACKEND_URL}/all/holdings_data`);
     if (response.ok) {
-      const { hold, top_metrics,refreshed } = await response.json(); //{"hold":hold, "top_metrics" : [invested,currentVal]}
+      const { hold, top_metrics, refreshed, ltp_missing } =
+        await response.json(); //{"hold":hold, "top_metrics" : [invested,currentVal,xirr_val],"refreshed":refresh_date, "ltp_missing": ltp_miss }
 
+      if (ltp_missing && ltp_missing.length > 0) {
+        alert(
+          `LTP missing for the following tickers:\n ${ltp_missing.join(", ")}. \n Please check the market data.`,
+        );
+      }
       addCards(hold);
       add_top_metrics_labels(top_metrics, refreshed, ""); //For time being, labels under FF_refresh, Mkt_refresh tabs empty
     }
@@ -185,23 +191,24 @@ function addCards(tick_list) {
   }
   let invested = inv_FF + inv_MF + inv_nFF;
   document.getElementById("FF_head").innerHTML =
-    `Expand for FF, ${no_FF} Invested: Rs ${(inv_FF / 1e5).toFixed(2)} Lakhs --> ${(100*inv_FF/invested).toFixed(0)}%`;
+    `Expand for FF, ${no_FF} Invested: Rs ${(inv_FF / 1e5).toFixed(2)} Lakhs --> ${((100 * inv_FF) / invested).toFixed(0)}%`;
   document.getElementById("nFF_head").innerHTML =
-    `Expand for non-FF, ${no_nFF} Invested: Rs ${(inv_nFF / 1e5).toFixed(2)} Lakhs  --> ${(100*inv_nFF/invested).toFixed(0)}%`;
+    `Expand for non-FF, ${no_nFF} Invested: Rs ${(inv_nFF / 1e5).toFixed(2)} Lakhs  --> ${((100 * inv_nFF) / invested).toFixed(0)}%`;
   document.getElementById("MF_head").innerHTML =
-    `Expand for MF_ETF, ${no_MF} Invested: Rs ${(inv_MF / 1e5).toFixed(2)} Lakhs  --> ${(100*inv_MF/invested).toFixed(0)}%`;
+    `Expand for MF_ETF, ${no_MF} Invested: Rs ${(inv_MF / 1e5).toFixed(2)} Lakhs  --> ${((100 * inv_MF) / invested).toFixed(0)}%`;
 }
 
 function add_top_metrics_labels(metrics, mkt, ff) {
-  const pnl = (metrics[1] - metrics[0]).toFixed(0);
+  const pnl = formatMetric((metrics[1] - metrics[0]));
   const pnl_percent =
     (((metrics[1] - metrics[0]) / metrics[0]) * 100).toFixed(1) + "%";
   document.getElementById("hold_invested").innerHTML =
-    `${metrics[0].toFixed(0)}`;
+    `${formatMetric(metrics[0])}`;
   document.getElementById("hold_currentVal").innerHTML =
-    `${metrics[1].toFixed(0)}`;
+    `${formatMetric(metrics[1])}`;
   document.getElementById("hold_PnL").innerHTML = pnl;
   document.getElementById("hold_PnL_percent").innerHTML = pnl_percent;
+  document.getElementById("hold_xirr").innerHTML = metrics[2];
   document.getElementById("mkt_stamp").innerHTML = mkt;
   document.getElementById("FF_stamp").innerHTML = ff;
 }
@@ -232,7 +239,7 @@ if (mktButton) {
       }
 
       holdings_data();
-      alert(`Upadated ${data.updated} records. Failed are ${data.failed}`)
+      alert(`Upadated ${data.updated} records. Failed are ${data.failed}`);
     } catch (err) {
       alert(`Market refresh error: ${err.message}`);
     } finally {
@@ -241,3 +248,25 @@ if (mktButton) {
     }
   });
 }
+
+function formatMetric(d){
+  if (!d) return "N/A";
+  
+  let num =""
+  d = Number(d).toFixed(0);
+  let positive = d > 0 ? true : false;
+  d = Math.abs(d);
+  d_str = d.toString();
+  if (d > 999) {
+    num = "," + String(d % 1000).padStart(3,"0");
+    d = Math.floor(d / 1000);
+    do {
+      num = "," + String(d % 100).padStart(2,"0") + num; } while ((d = Math.floor(d / 100)) > 0);
+    if (num[0] == ",")
+    num =  num.slice(1);
+    if (num[0] == "0")
+    num =  num.slice(1);
+    return positive ? "₹" + num + "/-" : "-₹" + num + "/-";
+  }
+  return positive ? "₹" + d + "/-" : "-₹" + d + "/-";
+};

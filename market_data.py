@@ -3,29 +3,6 @@ import pandas as pd
 import yfinance as yf
 
 
-def _extract_ticker_df(data: pd.DataFrame, yf_sym: str, total_symbols: int) -> pd.DataFrame:
-    if data is None or data.empty:
-        return pd.DataFrame()
-
-    if total_symbols == 1:
-        # Handle MultiIndex columns (e.g., ('Close', 'INFY.NS')) or flat columns
-        if isinstance(data.columns, pd.MultiIndex):
-            if yf_sym in data.columns.get_level_values(0):
-                return data[yf_sym].copy()
-            if yf_sym in data.columns.get_level_values(1):
-                return data.xs(yf_sym, level=1, axis=1).copy()
-        return data.copy()
-
-    if isinstance(data.columns, pd.MultiIndex):
-        if yf_sym in data.columns.get_level_values(0):
-            return data[yf_sym].copy()
-        if yf_sym in data.columns.get_level_values(1):
-            return data.xs(yf_sym, level=1, axis=1).copy()
-        return pd.DataFrame()
-
-    return data[yf_sym].copy() if yf_sym in data else pd.DataFrame()
-
-
 async def refresh_market_data(client):
     # """Fetches ticker & y_symbol from current_holdings, pulls yfinance data, and updates Turso."""
     t_res = await client.execute("""SELECT h.ticker, c.y_symbol 
@@ -37,10 +14,15 @@ async def refresh_market_data(client):
         return {"updated": 0, "last_refresh_date": None}
 
     hold_dict = {}
-    for i in holdings:
-        hold_dict[i[0]] = i[1]
+    failed_syms = []
+    for ticker, y_sym in holdings:
+        if not y_sym:
+            failed_syms.append(ticker)
+        else:
+            hold_dict[ticker] = y_sym
     
     yf_symbols = list(hold_dict.values())
+    #print(yf_symbols)
 
     try:
 
@@ -53,12 +35,17 @@ async def refresh_market_data(client):
             threads=True,
         )
     except Exception as e:
-        pass
+        print(f"Error fetching data from Yahoo Finance: {e}")
+
 
     updated_count = 0
     refresh_comment = "Refreshed @ " + pd.Timestamp.now(tz="Asia/Kolkata").strftime("%d-%m-%Y %H:%M")
-    failed_syms = []
+    
     for ticker, yf_symbol in hold_dict.items():
+        # Check if the symbol exists in the downloaded data
+        if yf_symbol not in data.columns.get_level_values(0):
+            failed_syms.append(ticker)
+            continue
         df = data[yf_symbol]
 
         if df.empty or "Close" not in df.columns:
@@ -112,6 +99,7 @@ async def refresh_market_data(client):
             """,
             [ltp, dma_50, dma_200, high_52, low_52, dist_50, hist_json, ticker],
         )
+        await update_ff_data(client) #defined in file update.py
         updated_count += 1
     try:
         if updated_count > 0:
@@ -122,6 +110,7 @@ async def refresh_market_data(client):
                 """,
                 [refresh_comment],
             )
+        
     except Exception as e:
         pass
     print(refresh_comment)

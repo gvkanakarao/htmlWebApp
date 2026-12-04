@@ -1,6 +1,6 @@
-from fastapi import FastAPI, HTTPException, Response,  File, Form, UploadFile
-from fastapi.responses import StreamingResponse
+from fastapi import FastAPI, HTTPException, Response, File, Form, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from dotenv import load_dotenv
 import os
@@ -8,7 +8,12 @@ import libsql_client
 from datetime import datetime
 import pandas as pd
 from pyxirr import xirr
+from typing import Annotated
 import io
+import yfinance as yf
+import re
+import requests
+
 
 # Load local environment variables
 load_dotenv()
@@ -71,6 +76,7 @@ with open("deep_2.py") as f:
 with open("hold.py") as f:
     exec(f.read())
 
+
 with open("market_data.py") as f:
     exec(f.read())
 
@@ -96,7 +102,7 @@ async def settled_trades(ticker: str):
 
 #get all metrics from holdings table.
 @app.get("/all_tx_xirr")
-async def all_tx_xirr(ticker: str):
+async def all_tx_xirr(sel_tick: str):
     client = get_db_client()
     try:
     # 1. BATCH QUERY: Fetch all required data in a single network trip
@@ -120,3 +126,5 @@ async def all_tx_xirr(ticker: str):
         raise HTTPException(status_code=500, detail=str(e))
     finally:
         await client.close()
+
+
