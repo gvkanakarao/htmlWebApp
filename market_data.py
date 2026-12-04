@@ -83,7 +83,7 @@ async def refresh_market_data(client):
         date_col = json_df.columns[0]
         json_df.rename(columns={date_col: "Date"}, inplace=True)
         json_df["Date"] = json_df["Date"].astype(str)
-        hist_json = json_df.to_json(orient="records")
+        #hist_json = json_df.to_json(orient="records")
         #print(f"{ticker}: {yf_sym}:{ltp:.1f}", flush=True)
         await client.execute(
             """
@@ -97,7 +97,7 @@ async def refresh_market_data(client):
                 history_252d_json = ?
             WHERE ticker = ?
             """,
-            [ltp, dma_50, dma_200, high_52, low_52, dist_50, hist_json, ticker],
+            [ltp, dma_50, dma_200, high_52, low_52, dist_50, "", ticker],
         )
         await update_ff_data(client) #defined in file update.py
         updated_count += 1
@@ -126,4 +126,4 @@ async def api_refresh_market_data():
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Market data refresh failed: {exc}")
     finally:
-        client.close()
+        await client.close()
