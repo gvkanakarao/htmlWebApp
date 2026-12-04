@@ -182,10 +182,10 @@ document.addEventListener("DOMContentLoaded", () => {
         (row, index) => `
           <tr>
           <td>${row.tx_no ?? index + 1}</td>
-          <td>${formatDate(row["Sell Date"])}</td>
           <td>${formatDate(row["Buy Date"])}</td>
-          <td>${row["Sell Price"]}</td>
+          <td>${formatDate(row["Sell Date"])}</td>
           <td>${row["Buy Price"]}</td>
+          <td>${row["Sell Price"]}</td>
           <td>${row["Qty"]}</td>
           <td>${row["P&L"]}</td>
         </tr>`,
