@@ -1,6 +1,5 @@
 const BACKEND_URL = "https://stock-tracker-api-7snp.onrender.com";
 
-
 const mktButton = document.getElementById("Mkt_button");
 const mktStamp = document.getElementById("mkt_stamp");
 // Create Object constructors for cards
@@ -211,7 +210,7 @@ function add_top_metrics_labels(metrics, mkt, ff) {
   document.getElementById("hold_PnL_percent").innerHTML = pnl_percent;
   document.getElementById("hold_xirr").innerHTML = metrics[2];
   document.getElementById("mkt_stamp").innerHTML = mkt;
-  document.getElementById("FF_stamp").innerHTML = ff;
+  //document.getElementById("FF_stamp").innerHTML = ff;
 }
 
 function get_category(ticker, cat) {
