@@ -1,4 +1,5 @@
-const BACKEND_URL = "http://127.0.0.1:8000";
+const BACKEND_URL = "https://stock-tracker-api-7snp.onrender.com";
+
 
 const mktButton = document.getElementById("Mkt_button");
 const mktStamp = document.getElementById("mkt_stamp");
