@@ -1,3 +1,4 @@
+from http.client import HTTPException
 import json
 import pandas as pd
 import yfinance as yf
@@ -99,7 +100,7 @@ async def refresh_market_data(client):
             """,
             [ltp, dma_50, dma_200, high_52, low_52, dist_50, "", ticker],
         )
-        await update_ff_data(client) #defined in file update.py
+        # await update_ff_data(client) #defined in file update.py
         updated_count += 1
     try:
         if updated_count > 0:
@@ -113,7 +114,6 @@ async def refresh_market_data(client):
         
     except Exception as e:
         pass
-    print(refresh_comment)
     failed_syms_str = ",".join(failed_syms)
     return {"updated": updated_count, "failed" : failed_syms_str, "last_refresh_date": refresh_comment if updated_count > 0 else None}
 
@@ -121,8 +121,20 @@ async def refresh_market_data(client):
 async def api_refresh_market_data():
     try:
         client = get_db_client()
-        result = await refresh_market_data(client)
+        result = await refresh_market_data(client) #defined in file update.py
         return {"status": "ok", **result}
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Market data refresh failed: {exc}")
+    finally:
+        await client.close()
+
+@app.post("/api/refresh-ff-data")
+async def api_refresh_ff_data():
+    try:
+        client = get_db_client()
+        await update_ff_data(client)
+        refresh_comment = "Refreshed @ " + pd.Timestamp.now(tz="Asia/Kolkata").strftime("%d-%m-%Y %H:%M")
+        return {"status": "ok", "ff_comment": refresh_comment}
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Market data refresh failed: {exc}")
     finally:

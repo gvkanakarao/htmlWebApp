@@ -76,6 +76,8 @@ with open("deep_2.py") as f:
 with open("hold.py") as f:
     exec(f.read())
 
+with open("ff_update.py") as f:
+    exec(f.read())
 
 with open("market_data.py") as f:
     exec(f.read())

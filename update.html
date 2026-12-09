@@ -64,11 +64,12 @@
         <summary>Expand here to Sync Data from Raw_trades</summary>
         <div class="upload-body">       
               <button id = "syncDataBtn" type="button">Sync_data</button>
+              <p id = sync_log></p>
             </div>
           </form>
         </div>
       </details>
-      <details class="upload-box">
+      <details class="upload-box" id="catDetails">
         <summary >Expand here See and Edit Category Data</summary>
         <div class="upload-body">
           <div class="table-responsive">
@@ -85,7 +86,31 @@
                   <!-- Rows will be populated via JS -->
                 </tbody>
               </table>       
-              <button id = "saveCatDataBtn" type="button">Update</button>
+            </div>
+          </form>
+        </div>
+      </details>
+      <details class="upload-box" id = "etf_table_id">
+        <summary >Expand here ETF data</summary>
+        <div class="upload-body">
+          <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>ETF</th>
+                    <th>NAV</th>
+                    <th>Price</th>
+                    <th>Avg.Prem</th>
+                    <th>Median.Prem</th>
+                    <th>Latest.Prem</th>
+                    <th>As On</th>
+                  </tr>
+                </thead>
+                <tbody id="ETF_TableBody">
+                  <!-- Rows will be populated via JS -->
+                </tbody>
+              </table>
+              <button id = "GetEtfDataBtn" type="button">Update</button>       
             </div>
           </form>
         </div>

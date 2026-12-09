@@ -1,6 +1,5 @@
 const BACKEND_URL = "https://stock-tracker-api-7snp.onrender.com";
 
-
 document.addEventListener("DOMContentLoaded", async () => {
   // Fetch and populate category dropdowns dynamically from Turso
   let categoryData = {};

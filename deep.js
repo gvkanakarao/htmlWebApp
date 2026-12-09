@@ -1,6 +1,5 @@
 const BACKEND_URL = "https://stock-tracker-api-7snp.onrender.com";
 
-
 document.addEventListener("DOMContentLoaded", () => {
   // 1. Toggle buttons (safely inside DOMContentLoaded)
   const toggleHistoryBtn = document.getElementById("toggleHistoryBtn");
@@ -113,15 +112,17 @@ document.addEventListener("DOMContentLoaded", () => {
           existing_comment,
           existing_announcement,
         } = await response.json();
-        console.error(`invested value is ${invested}`);
+        // console.error(`invested value is ${invested}`);
         notesInput.value = existing_comment || "";
         catalystsInput.value = existing_announcement || "";
-        if (metricInvested) metricInvested.textContent = formatMetric(invested) || "-";
+        if (metricInvested)
+          metricInvested.textContent = formatMetric(invested) || "-";
         if (metricRealizedPL)
           metricRealizedPL.textContent = formatMetric(tot_realized) || "-";
         if (metricUnrealizedPL)
           metricUnrealizedPL.textContent = formatMetric(unrealized) || "-";
-        if (metricTotalPL) metricTotalPL.textContent = formatMetric(total_pnl) || "-";
+        if (metricTotalPL)
+          metricTotalPL.textContent = formatMetric(total_pnl) || "-";
         if (metricXirr) metricXirr.textContent = xirr_val || "-";
         if (badge) {
           set_badge_string(
@@ -267,24 +268,23 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 //Helper function to top metrics, no deciaml values and with commas
-function formatMetric(d){
+function formatMetric(d) {
   if (!d) return "N/A";
-  
-  let num =""
+
+  let num = "";
   d = Number(d).toFixed(0);
   let positive = d > 0 ? true : false;
   d = Math.abs(d);
   d_str = d.toString();
   if (d > 999) {
-    num = "," + String(d % 1000).padStart(3,"0");
+    num = "," + String(d % 1000).padStart(3, "0");
     d = Math.floor(d / 1000);
     do {
-      num = "," + String(d % 100).padStart(2,"0") + num; } while ((d = Math.floor(d / 100)) > 0);
-    if (num[0] == ",")
-    num =  num.slice(1);
-    if (num[0] == "0")
-    num =  num.slice(1);
+      num = "," + String(d % 100).padStart(2, "0") + num;
+    } while ((d = Math.floor(d / 100)) > 0);
+    if (num[0] == ",") num = num.slice(1);
+    if (num[0] == "0") num = num.slice(1);
     return positive ? "₹" + num + "/-" : "-₹" + num + "/-";
   }
   return positive ? "₹" + d + "/-" : "-₹" + d + "/-";
-};
+}

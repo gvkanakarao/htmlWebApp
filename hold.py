@@ -19,6 +19,8 @@ async def holdings_data():
         raw_res = await client.execute("SELECT trade_date, quantity, price, action FROM raw_trades")
         raw_data = [list(row) for row in raw_res.rows] if raw_res.rows else []
         mkt_res = await client.execute("SELECT value FROM app_metadata WHERE key = 'last_refresh_date'")
+        ff_res = await client.execute("SELECT value FROM app_metadata WHERE key = 'last_ff_refresh_date'")
+        ff_refresh_date = ff_res[0][0] if ff_res.rows else ""
         hold = [list(row) for row in t_res.rows] if t_res.rows else []
         refresh_date = mkt_res[0][0] if mkt_res.rows else ""
         invested = 0
@@ -33,7 +35,7 @@ async def holdings_data():
             invested += qty * b_price
             currentVal += qty * ltp
         xirr_val = calculate_xirr(raw_data,currentVal)
-        return {"hold":hold, "top_metrics" : [invested,currentVal,xirr_val],"refreshed":refresh_date, "ltp_missing": ltp_miss }
+        return {"hold":hold, "top_metrics" : [invested,currentVal,xirr_val],"refreshed":refresh_date, "ltp_missing": ltp_miss, "ff_refreshed": ff_refresh_date }
 
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

@@ -34,3 +34,12 @@ body {
 .upload-body {
   padding-top: 10px;
 }
+
+#catTableBody input {
+  background-color: #2b2b2b;
+  color: #ffffff;
+  border: 1px solid #444;
+  padding: 4px 8px;
+  border-radius: 4px;
+  width: 100%;
+}

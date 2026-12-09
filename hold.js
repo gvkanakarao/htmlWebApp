@@ -2,6 +2,8 @@ const BACKEND_URL = "https://stock-tracker-api-7snp.onrender.com";
 
 const mktButton = document.getElementById("Mkt_button");
 const mktStamp = document.getElementById("mkt_stamp");
+const ffButton = document.getElementById("FF_button");
+const ffStamp = document.getElementById("ff_stamp");
 // Create Object constructors for cards
 function HoldingCard({
   symbol = "",
@@ -126,6 +128,15 @@ function appendCards(cards, card_id) {
   const list = Array.isArray(cards) ? cards : [cards];
   container.insertAdjacentHTML("beforeend", list.map(createStockCard).join(""));
 }
+function clearCards() {
+  card_ids = ["cards-list_FF", "cards-list_nFF", "cards-list_MF"];
+  for (const card_id of card_ids) {
+    const container = document.getElementById(card_id);
+    if (container) {
+      container.innerHTML = "";
+    }
+  }
+}
 // ---------------------------------------------------------------
 // Main Code
 // -------------------------------------------------------------
@@ -136,7 +147,7 @@ async function holdings_data() {
   try {
     const response = await fetch(`${BACKEND_URL}/all/holdings_data`);
     if (response.ok) {
-      const { hold, top_metrics, refreshed, ltp_missing } =
+      const { hold, top_metrics, refreshed, ltp_missing, ff_refreshed } =
         await response.json(); //{"hold":hold, "top_metrics" : [invested,currentVal,xirr_val],"refreshed":refresh_date, "ltp_missing": ltp_miss }
 
       if (ltp_missing && ltp_missing.length > 0) {
@@ -145,7 +156,7 @@ async function holdings_data() {
         );
       }
       addCards(hold);
-      add_top_metrics_labels(top_metrics, refreshed, ""); //For time being, labels under FF_refresh, Mkt_refresh tabs empty
+      add_top_metrics_labels(top_metrics, refreshed, ff_refreshed); //For time being, labels under FF_refresh, Mkt_refresh tabs empty
     }
   } catch (error) {
     console.error("Failed to load Holdings data:", error);
@@ -199,7 +210,7 @@ function addCards(tick_list) {
 }
 
 function add_top_metrics_labels(metrics, mkt, ff) {
-  const pnl = formatMetric((metrics[1] - metrics[0]));
+  const pnl = formatMetric(metrics[1] - metrics[0]);
   const pnl_percent =
     (((metrics[1] - metrics[0]) / metrics[0]) * 100).toFixed(1) + "%";
   document.getElementById("hold_invested").innerHTML =
@@ -210,7 +221,7 @@ function add_top_metrics_labels(metrics, mkt, ff) {
   document.getElementById("hold_PnL_percent").innerHTML = pnl_percent;
   document.getElementById("hold_xirr").innerHTML = metrics[2];
   document.getElementById("mkt_stamp").innerHTML = mkt;
-  //document.getElementById("FF_stamp").innerHTML = ff;
+  document.getElementById("ff_stamp").innerHTML = ff;
 }
 
 function get_category(ticker, cat) {
@@ -237,7 +248,7 @@ if (mktButton) {
       if (!res.ok) {
         throw new Error(data.detail || `Refresh failed (${res.status})`);
       }
-
+      clearCards();
       holdings_data();
       alert(`Upadated ${data.updated} records. Failed are ${data.failed}`);
     } catch (err) {
@@ -249,24 +260,51 @@ if (mktButton) {
   });
 }
 
-function formatMetric(d){
+// implementing FF refresh
+if (ffButton) {
+  ffButton.addEventListener("click", async () => {
+    const originalHtml = ffButton.innerHTML;
+    ffButton.disabled = true;
+    ffButton.innerHTML = `<span class="icon-blue">⏳</span> Refreshing...`;
+
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/refresh-ff-data`, {
+        method: "POST",
+      });
+      const text = await res.json();
+      document.getElementById("ff_stamp").innerHTML = text.ff_comment;
+
+      if (!res.ok) {
+        throw new Error(`FF Refresh failed (${res.status})`);
+      }
+      alert(`Upadated FF data`);
+    } catch (err) {
+      alert(`FF refresh error: ${err.message}`);
+    } finally {
+
+      ffButton.disabled = false;
+      ffButton.innerHTML = originalHtml;
+    }
+  });
+}
+
+function formatMetric(d) {
   if (!d) return "N/A";
-  
-  let num =""
+
+  let num = "";
   d = Number(d).toFixed(0);
   let positive = d > 0 ? true : false;
   d = Math.abs(d);
   d_str = d.toString();
   if (d > 999) {
-    num = "," + String(d % 1000).padStart(3,"0");
+    num = "," + String(d % 1000).padStart(3, "0");
     d = Math.floor(d / 1000);
     do {
-      num = "," + String(d % 100).padStart(2,"0") + num; } while ((d = Math.floor(d / 100)) > 0);
-    if (num[0] == ",")
-    num =  num.slice(1);
-    if (num[0] == "0")
-    num =  num.slice(1);
+      num = "," + String(d % 100).padStart(2, "0") + num;
+    } while ((d = Math.floor(d / 100)) > 0);
+    if (num[0] == ",") num = num.slice(1);
+    if (num[0] == "0") num = num.slice(1);
     return positive ? "₹" + num + "/-" : "-₹" + num + "/-";
   }
   return positive ? "₹" + d + "/-" : "-₹" + d + "/-";
-};
+}

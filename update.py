@@ -1,6 +1,3 @@
-from http.client import HTTPException
-
-
 @app.post("/upload-table")
 async def upload_table(
     table_name: str = Form(...),
@@ -11,15 +8,17 @@ async def upload_table(
 
     # Convert CSV bytes into a pandas DataFrame
     df = pd.read_csv(io.BytesIO(contents))
-    #For uploading NA values not allowed, each cell should be a string.
-    #Write a code to delete col_names with id in it, as they are auto generate..
-    #no_na = df.isna.sum().sum()
-    # if no_na > 0:
-    #     return f"NAs present are {no_na}"
-    id_cols = [col for col in df.columns if "_id" in col]
-    if id_cols:
-        df = df.drop(columns=id_cols, errors="ignore")
 
+    df_cols = df.columns.tolist()
+    for col in df_cols:
+        if "id" in col:
+            df = df.drop(columns=[col], errors="ignore")
+        if "_date" in col:
+            d1 = pd.to_datetime(df[col],format = '%Y-%m-%d', errors='coerce')
+            d2 = pd.to_datetime(df[col],format = '%d-%m-%Y', errors='coerce')
+            df[col] = d1.fillna(d2).dt.date
+
+    df = df.dropna().reset_index(drop=True)
     df = df.map(lambda x: str(x).strip().upper())
     
     cols = "(" + " ,".join(str(st) for st in df.columns) + ")"
@@ -41,17 +40,10 @@ async def upload_table(
 async def download_table(fname: str):
     # 1. Run your SQL query directly into a DataFrame
     client = get_db_client()
-    query = f"SELECT * FROM {fname}"
-    col_query = f"PRAGMA table_info({fname});"
 
-    res = await client.execute(query)
-    res_col = await client.execute(col_query)
+    res = await client.execute(f"SELECT * FROM {fname}")
+    df = pd.DataFrame(res.rows, columns=res.columns)
 
-    hold = [list(row) for row in res.rows] if res.rows else []
-    columns = [row[1] for row in res_col.rows] if res.rows else []
-
-    df = pd.DataFrame(hold, columns=columns)
-    
     # Convert DataFrame to CSV in memory
     stream = io.StringIO()
     df.to_csv(stream, index=False)
@@ -63,19 +55,8 @@ async def download_table(fname: str):
     response.headers["Content-Disposition"] = f"attachment; filename={fname}.csv"
     await client.close()
     return response
-#Function to parse date values from various formats into a standard yyyy-mm-dd format.    
-def parse_date_val(val):
-    if pd.isna(val):
-        return pd.NaT
-    s = str(val).strip()
-    if not s or s.lower() in {"nan", "nat", "none"}:
-        return pd.NaT
 
-    parts = re.split(r"[-/]", s)
-    if len(parts) != 3:
-      return pd.NaT
-    return pd.to_datetime(s, format="mixed", dayfirst=(len(parts[0]) < 3), errors="coerce")
-
+#Function to settle trades in raw_df, no database access here.
 def sync_data(raw_df):
     if raw_df.empty:
         empty_settle = pd.DataFrame(
@@ -83,21 +64,18 @@ def sync_data(raw_df):
         )
         return [], {}, empty_settle, []
     
-    #convert dates strings to date type
-    #print("columns of raw_df are ",raw_df.columns)
-    parsed = raw_df['trade_date'].apply(parse_date_val)
-    raw_df['trade_date'] = parsed.dt.strftime("%Y-%m-%d").where(parsed.notna(), None)
+    #format the dates
+    d1 = pd.to_datetime(raw_df['trade_date'],format = '%Y-%m-%d', errors='coerce')
+    d2 = pd.to_datetime(raw_df['trade_date'],format = '%d-%m-%Y', errors='coerce')
+    raw_df['trade_date'] = d1.fillna(d2).dt.date
 
     #clean df such that sort on ticker then on dates(oldest first) then on action (Buy first)
     raw_df = raw_df.sort_values(by=['ticker', 'trade_date', 'action']).reset_index(drop=True)
 
     buy_update = {} # Dictionary to store remaining quantity of partially-filled BUY trades
-    sell_delete = []
-    buy_delete = []
-    errors = []
-    #settle_df = pd.DataFrame(columns = ["ticker","buy_date","sell_date","buy_price","sell_price","quantity"])
+    sell_delete,buy_delete,errors,settled = [],[],[],[]
     epsilon = 1e-4
-    settled = []
+
 
     for idx, row in raw_df.iterrows():
         if row['action'] == 'SELL':
@@ -137,31 +115,36 @@ def sync_data(raw_df):
 }
     return tr_id_del, tr_id_upd, settle_df, errors
 
+#This will be called when pressed sync button
 @app.post("/sync-raw-table")
 async def sync_raw_table():
     client = get_db_client()
-    query = f"SELECT * FROM raw_trades"
     try:
-        res = await client.execute(query)
-        raw_df = pd.DataFrame([list(r) for r in res.rows], columns=list(res.columns))
-        #raw_df = pd.DataFrame(res.rows, columns=[col[0] for col in res.columns])
+        res = await client.execute(f"SELECT * FROM raw_trades")
+
+        raw_df = pd.DataFrame(res.rows,columns = res.columns)
+        #raw_df = pd.DataFrame([list(r) for r in res.rows], columns=list(res.columns))
+        kk_log = f"Fetched {len(raw_df)} records from raw_trades table.<br>"
         tr_id_del, tr_id_upd, settle_df, errors = sync_data(raw_df)
 
+        sold_ticks = ', '.join(set(settle_df['ticker']))
+        sold_ticks = sold_ticks or "Nil"
+        errors = errors or "Nil"
+        kk_log += f"Errors in settling:{errors} <br>Sold tickers: {sold_ticks}<br>"
+     
         # Update the raw_trades table with the modified DataFrame
-        # Delete the rows with trade_ids in tr_id_del
-        #raw_df = raw_df[~raw_df['trade_id'].isin(tr_id_del)]
         for trade_id in tr_id_del:
             await client.execute(
                 "DELETE FROM raw_trades WHERE trade_id = ?",
                 [trade_id]
             )
-        #Update the rows with trade_ids in tr_id_upd
-        #raw_df.loc[raw_df['trade_id'].isin(tr_id_upd.keys()), 'quantity'] = raw_df.loc[raw_df['trade_id'].isin(tr_id_upd.keys()), 'trade_id'].map(tr_id_upd)
+            raw_df = raw_df[raw_df['trade_id'] != trade_id]
         for trade_id, quantity in tr_id_upd.items():
             await client.execute(
                 "UPDATE raw_trades SET quantity = ? WHERE trade_id = ?",
                 [quantity, trade_id]
             )
+            raw_df.loc[raw_df['trade_id'] == trade_id, 'quantity'] = quantity
 
         # Update the settled_trades table with the new settled trades
         for _, row in settle_df.iterrows():
@@ -170,135 +153,135 @@ async def sync_raw_table():
                 "INSERT INTO settled_trades (ticker, buy_date, sell_date, buy_price, sell_price, quantity,realized_pnl) VALUES (?, ?, ?, ?, ?, ?,?)",
                 [row['ticker'], row['buy_date'], row['sell_date'], row['buy_price'], row['sell_price'], row['quantity'], pnl]
             )
-        #Need to update Holdings table with ticker, quantity, average_price
-        # Delete current_holdings table and insert new values based on raw_trades table
-        await client.execute("DELETE FROM current_holdings")
-        res = await client.execute("SELECT * FROM raw_trades")
-        raw_df = pd.DataFrame([list(r) for r in res.rows], columns=list(res.columns))
-        holdings_df = raw_df.groupby('ticker').agg(
-            quantity=('quantity', 'sum'),
-            average_price=('price', 'mean')
-        ).reset_index()
-        for _, row in holdings_df.iterrows():
-            await client.execute(
-                "INSERT INTO current_holdings (ticker, quantity, average_price) VALUES (?, ?, ?)",
-                [row['ticker'], row['quantity'], row['average_price']]
-            )
-        await update_ff_data(client)
-        return {"message": "Data Sync completed ", "errors": errors}
+
+        # Update the current_holdings table based on the new raw_trades data
+        kk_log += await clear_update_hold_table(client,raw_df)
+        return   {"status": "success", "message": kk_log}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e)+" while syncing data from raw_trades to settled_trades")
     finally:
         await client.close()
 
-async def update_ff_data(client):
-    try:
-        res = await client.execute("""SELECT c.ticker FROM current_holdings AS c
-         LEFT JOIN  stock_cat AS s ON c.ticker = s.ticker
-         WHERE s.category = 'EQ_FF' """)
-        ticks = [row[0] for row in res.rows] if res.rows else []
-        for tick in ticks:
-            ff_string = get_ff_string(tick)
-            #print(f" {tick} --> {ff_string}")
+
+async def clear_update_hold_table(client, raw_df):
+    
+    #Get current holdings data
+    hold_res = await client.execute("SELECT ticker,quantity,average_price FROM current_holdings")
+
+    # print(type(hold_res))          # Exact class and module path
+    # print(dir(hold_res))           # All attributes and methods on the instance
+
+
+    old_hold_df = pd.DataFrame(hold_res.rows, columns = hold_res.columns)
+    #old_hold_df = pd.DataFrame([list(r) for r in hold_res.rows], columns=list(hold_res.columns))
+    
+    old_hold_df = old_hold_df.dropna()
+    old_hold_dict = old_hold_df.set_index('ticker').to_dict(orient = 'index')
+    raw_df = raw_df.dropna()
+
+    new_hold_df = raw_df.groupby('ticker').agg(
+        quantity=('quantity', 'sum'),
+        average_price=('price', 'mean')
+    ).reset_index()
+
+    #Update holdings data with new_hold_df.
+    dels,ins,ups = [], [],[]
+    epsilon  = 0.001
+    for old_tick in old_hold_dict:
+        if old_tick not in new_hold_df['ticker'].values:
+            dels.append(old_tick)
             await client.execute(
-                "UPDATE current_holdings SET ff_string = ? WHERE ticker = ?",
-                [ff_string, tick]
+                "DELETE FROM current_holdings WHERE ticker = ?",
+                [old_tick]
             )
+    
+    for _, row in new_hold_df.iterrows():
+        if row['ticker'] not in  old_hold_dict:
+            ins.append(row['ticker'])
+            await client.execute(
+                "INSERT INTO current_holdings (ticker, quantity, average_price) VALUES (?, ?, ?)",
+                [row['ticker'], row['quantity'], row['average_price']]
+            )
+        else:
+            qty = abs(row['quantity']-old_hold_dict[row['ticker']]['quantity'])
+            avg_price = abs(row['average_price']-old_hold_dict[row['ticker']]['average_price'])
+            # print(f'for {row['ticker']}, qty+avg_price is {qty+avg_price}')
+            if (qty+avg_price) > epsilon:
+                ups.append(row['ticker'])
+            
+                await client.execute(
+                    "UPDATE current_holdings SET quantity = ?, average_price = ? WHERE ticker = ?",
+                    [row['quantity'], row['average_price'], row['ticker']]
+                )
+    #Update stock_cat table for new ticks.
+    for tick in ins:
+        ti = str(tick).upper()
+        await client.execute("INSERT OR REPLACE INTO stock_cat (ticker,category, y_symbol VALUES (?, ?,?))", [ti, 'EQ_NOT_FF',f'{ti}.NS'])
 
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
-    return 
+    kk_log = f"Updated current_holdings table with {len(ins+dels+ups)} records.<br>"
+    in_tiks = ', '.join(ins) or "Nil"
+    del_tiks = ', '.join(dels) or "Nil"
+    ups_tiks = ', '.join(ups) or "Nil"
+    x = ("Check STOCK_CAT table for inserted ticks "+in_tiks+"<br>") if ins else ""
+    return kk_log+f"no.of inserted ticks: {len(ins)}, deleted ticks: {del_tiks}, updated ticks: {ups_tiks}<br>{x}"
 
-#-------------------------Function to get total data from FF valuaiton sheet------------
-def get_raw_ff_data(tick):
-  url = "https://mastertracker.financiallyfree.in/api/valuation/"+tick
-  data = None
-
-  headers = {
-      "accept": "*/*",
-      "accept-language": "en-GB,en;q=0.9,en-US;q=0.8,en-IN;q=0.7",
-      "content-type": "application/json",
-      "referer": "https://mastertracker.financiallyfree.in/val/ADVAIT",
-      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36 Edg/156.0.0.0",
-      "cookie": (
-          "_ga=GA1.1.651989394.1750081975; "
-          "EXP_76e307c794_identity=JTIyJTdCJTVDJTIyd2ViX2V4cF9pZF92MiU1QyUyMiUzQSU1QyUyMmRmZTMzZDkwLWY2NzYtNGEyOC05NjM0LWFiZjZmZDk2YmMyZSU1QyUyMiUyQyU1QyUyMmZpcnN0X3NlZW4lNUMlMjIlM0ElNUMlMjIxNzUwNTg5NjU4Ljg1NSU1QyUyMiU3RCUyMg==; "
-          "AMP_MKTG_76e307c794=JTdCJTdE; "
-          "ff_session=eyJhbGciOiJIUzI1NiJ9.eyJpZCI6IjQzMTMxMjgiLCJlbWFpbCI6Imd2a2FuYWthcmFvQGdtYWlsLmNvbSIsImZ1bGxOYW1lIjoia2FuYWthIHJhbyIsIm1mVXNlcklkIjo5NjAsImZmVXNlcklkIjo0MzEzMTI4LCJpYXQiOjE3OTMyNDkyMDEsImV4cCI6MTc5MzI5MjQwMX0.Gw_XCfTBV3ygowknxbY4mSMxwVWWsC3bud_ovoPDl_s; "
-          "AMP_76e307c794=JTdCJTIyZGV2aWNlSWQlMjIlM0ElMjIyNjdhYzdkMS1jNzI4LTRiOGMtODFhOC04NzQwZjNjZGQxMjIlMjIlMkMlMjJzZXNzaW9uSWQlMjJsYXN0RXZlbnRUaW1lJTIycyUzQTE3OTMyNDkxOTk2Ax...; "
-          "_ga_2HN43JZXB8=GS2.1.s1793254020; "
-          "_ga_6LE20DFWFG=GS2.1.s1793254020; "
-          "_ga_WY1K6YXMCL=GS2.1.s1793254020"
-      )
-  }
-
-  response = requests.get(url, headers=headers)
-  if response.status_code == 200:
-    data = response.json()
-    return data
-  else:
-    #print(f"Error {response.status_code}: {response.text}")
-    return None
-
-#------------------------Synthesise FF val data to get xirr,updation date,valuation method
-def get_ff_string(tick):
-  data = get_raw_ff_data(tick)
-  if not data:
-    return 'No FF data'
-
-  current_price = data['currentPrice']
-  updated_at = pd.to_datetime(data.get("updatedAt")[:10]).date()
-  #Present date in indian time
-  today = (pd.Timestamp.now() + pd.Timedelta(hours=5.5)).date()
-  date_diff = (today - updated_at).days
-
-  target_price = None
-  target_year = None
-  base_cagr = None
-
-
-  for case in data.get("cases", []):
-      if case.get("key") == "base":
-          target_price = case.get("targetPrice")
-          target_year = case.get("targetYear")
-          upside_pct = case.get("upsidePct")
-          val_method = case.get("valuationMethod")
-          break
-
-  #print(f"Target Year: {target_year}")
-  #print(f"Target Price: ‹{target_price}")
-  #print(f"current_price: {current_price}")
-
-  if current_price and target_price and target_year:
-    # Extract the year integer (e.g., 'FY2028' -> 2028)
-    year_num = int(target_year.replace("FY", ""))
-    # Use datetime(year, month, day).date() since datetime class is imported
-    target_date = datetime(year_num, 3, 31).date()
-    #today = datetime.now().date()
-
-    days_remaining = (target_date - today).days
-    if days_remaining > 0:
-        base_cagr = ((target_price / current_price) ** (365 / days_remaining) - 1) * 100
-        #print(f"Calculated Base CAGR: {base_cagr:.2f}% (over {days_remaining} days)")
-    else:
-        print("Target date has already passed.")
-
-    #return base_cagr, updated_at
-    return f'{base_cagr:.1f}% | {date_diff} days ago | {val_method.upper()}'
-  else:
-    #print('not entered loop')
-    return None
 
 #Function to show category data
 @app.get("/get-cat-table")
 async def show_category_data():
     client = get_db_client()
     query = f"SELECT * FROM stock_cat ORDER BY category, ticker"
-    print(f"Executing query: {query}")
+
     try:
         res = await client.execute(query)
         cat_df = pd.DataFrame([list(r) for r in res.rows], columns=list(res.columns))
         return cat_df.to_dict(orient='records')
+
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        await client.close()
+
+# to update category table
+class CategoryUpdate(BaseModel):
+    ticker: str
+    category: str
+    y_symbol: str
+
+@app.post("/update-category")
+async def update_category(data: CategoryUpdate):
+    client = get_db_client()
+    try:
+        # Parameterized query prevents SQL injection
+        res = await client.execute(
+            """
+            UPDATE stock_cat
+            SET category = ?, y_symbol = ?
+            WHERE ticker = ?
+            """,
+            [data.category, data.y_symbol, data.ticker]
+        )
+
+        # Optional: check if the ticker actually existed in the table
+        if res.rows_affected == 0:
+            raise HTTPException(status_code=404, detail=f"Ticker '{data.ticker}' not found")
+
+        return {"status": "success", "ticker": data.ticker}
+
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        await client.close()
+
+@app.get("/get-etf-table")
+async def get_etf_table():
+    client = get_db_client()
+    query = f"SELECT * FROM etf_data"
+
+    try:
+        res = await client.execute(query)
+        etf_df = pd.DataFrame(res.rows,columns = res.columns)
+        return etf_df.to_dict(orient='records')
 
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
