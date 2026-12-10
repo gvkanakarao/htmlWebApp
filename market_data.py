@@ -85,7 +85,6 @@ async def refresh_market_data(client):
         json_df.rename(columns={date_col: "Date"}, inplace=True)
         json_df["Date"] = json_df["Date"].astype(str)
         #hist_json = json_df.to_json(orient="records")
-        #print(f"{ticker}: {yf_sym}:{ltp:.1f}", flush=True)
         await client.execute(
             """
             UPDATE current_holdings
