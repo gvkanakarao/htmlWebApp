@@ -1,8 +1,3 @@
-from http.client import HTTPException
-import json
-import pandas as pd
-import yfinance as yf
-
 
 async def refresh_market_data(client):
     # """Fetches ticker & y_symbol from current_holdings, pulls yfinance data, and updates Turso."""
