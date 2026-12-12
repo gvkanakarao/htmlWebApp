@@ -4,6 +4,7 @@ const form_upload = document.getElementById("syncForm");
 const form_download = document.getElementById("downloadForm");
 const syncDataBtn = document.getElementById("syncDataBtn");
 const syncLog = document.getElementById("sync_log");
+const upload_button = document.getElementById("upload_button");
 
 //Load the category table on page load
 const catDetails = document.getElementById("catDetails");
@@ -31,6 +32,7 @@ form_upload.addEventListener("submit", async (event) => {
   event.preventDefault(); // Stop browser from navigating away
 
   const formData = new FormData(form_upload);
+  upload_button.innerHTML = "Updating....";
 
   try {
     const response = await fetch(`${BACKEND_URL}/upload-table`, {
@@ -51,6 +53,7 @@ form_upload.addEventListener("submit", async (event) => {
   } catch (err) {
     alert("Upload failed: " + err.message);
   }
+  upload_button.innerHTML = "Update"
 });
 
 // To download a table
