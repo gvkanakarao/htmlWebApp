@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>KK/Charts</title>
+    <link rel="stylesheet" href="header.css" />
+    <link rel="stylesheet" href="deep.css" />
+    <link rel="stylesheet" href="chart.css" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js"></script>
+  </head>
+  <body>
+    <header class="app-header">
+      <a id="home" href="index.html" class="home-btn">🏠</a>
+      <a href="#top" class="home-btn" style="margin-left: auto">🔝</a>
+    </header>
+
+    <main class="scrollable-content">
+      <div class="dashboard-container" id="top">
+        <!-- Ticker Selection Bar (same pattern as Deep) -->
+        <input
+          type="text"
+          id="stockSelect"
+          list="stockOptions"
+          class="dark-select"
+          placeholder="-- Select or Type ETF Ticker --"
+          autocomplete="off"
+        />
+        <datalist id="stockOptions"></datalist>
+      </div>
+    </main>
+
+    <!-- Popup Modal -->
+    <div
+      id="priceChartModal"
+      class="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="chartModalTitle"
+    >
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3 id="chartModalTitle">1-Year Price Chart</h3>
+          <button
+            type="button"
+            id="closeChartModal"
+            class="modal-close"
+            aria-label="Close"
+          >
+            &times;
+          </button>
+        </div>
+        <div class="modal-body">
+          <div id="chartModalStatus" class="modal-status"></div>
+          <div class="chart-wrapper">
+            <canvas id="priceLineChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="chart.js"></script>
+  </body>
+</html>
