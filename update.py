@@ -10,7 +10,6 @@ async def upload_table(
     df = pd.read_csv(io.BytesIO(contents))
 
     df_cols = df.columns.tolist()
-    print("---------------")
     for col in df_cols:
         if "id" in col:
             df = df.drop(columns=[col], errors="ignore")
@@ -18,7 +17,7 @@ async def upload_table(
             d1 = pd.to_datetime(df[col],format = '%Y-%m-%d', errors='coerce')
             d2 = pd.to_datetime(df[col],format = '%d-%m-%Y', errors='coerce')
             df[col] = d1.fillna(d2).dt.date
-    #df = df.dropna().reset_index(drop=True)
+    df = df.dropna().reset_index(drop=True)
     df = df.map(lambda x: str(x).strip().upper())
     
     cols = "(" + " ,".join(str(st) for st in df.columns) + ")"
@@ -151,7 +150,7 @@ async def sync_raw_table():
             pnl = (row['sell_price'] - row['buy_price']) * row['quantity']
             await client.execute(
                 "INSERT INTO settled_trades (ticker, buy_date, sell_date, buy_price, sell_price, quantity,realized_pnl) VALUES (?, ?, ?, ?, ?, ?,?)",
-                [row['ticker'], row['buy_date'], row['sell_date'], row['buy_price'], row['sell_price'], row['quantity'], pnl]
+                [row['ticker'], str(row['buy_date']), str(row['sell_date']), row['buy_price'], row['sell_price'], row['quantity'], pnl]
             )
 
         # Update the current_holdings table based on the new raw_trades data
@@ -236,6 +235,7 @@ async def clear_update_hold_table(client, raw_df):
                     [row['quantity'], row['average_price'], row['ticker']]
                 )
     #Update stock_cat table for new ticks.
+    print(ins)
     for tick in ins:
         ti = str(tick).upper()
         await client.execute("INSERT OR REPLACE INTO stock_cat (ticker,category, y_symbol) VALUES (?, ?,?)", [ti, 'EQ_NOT_FF',f'{ti}.NS'])
@@ -298,11 +298,11 @@ async def update_category(data: CategoryUpdate):
 @app.get("/get-etf-table")
 async def get_etf_table():
     client = get_db_client()
-    query = f"SELECT * FROM etf_data"
+    query = f"SELECT * FROM Foreign_ETFs"
 
     try:
         res = await client.execute(query)
-        etf_df = pd.DataFrame(res.rows,columns = res.columns)
+        etf_df = pd.DataFrame(res.rows,columns = res.columns).drop(columns=["one_y_data"], errors="ignore")
         return etf_df.to_dict(orient='records')
 
     except Exception as e:
