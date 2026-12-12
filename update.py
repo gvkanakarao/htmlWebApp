@@ -18,7 +18,7 @@ async def upload_table(
             d2 = pd.to_datetime(df[col],format = '%d-%m-%Y', errors='coerce')
             df[col] = d1.fillna(d2).dt.date
 
-    df = df.dropna().reset_index(drop=True)
+    #df = df.dropna().reset_index(drop=True)
     df = df.map(lambda x: str(x).strip().upper())
     
     cols = "(" + " ,".join(str(st) for st in df.columns) + ")"
