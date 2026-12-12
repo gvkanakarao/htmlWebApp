@@ -10,6 +10,7 @@ async def upload_table(
     df = pd.read_csv(io.BytesIO(contents))
 
     df_cols = df.columns.tolist()
+    print("---------------")
     for col in df_cols:
         if "id" in col:
             df = df.drop(columns=[col], errors="ignore")
@@ -17,8 +18,7 @@ async def upload_table(
             d1 = pd.to_datetime(df[col],format = '%Y-%m-%d', errors='coerce')
             d2 = pd.to_datetime(df[col],format = '%d-%m-%Y', errors='coerce')
             df[col] = d1.fillna(d2).dt.date
-
-    df = df.dropna().reset_index(drop=True)
+    #df = df.dropna().reset_index(drop=True)
     df = df.map(lambda x: str(x).strip().upper())
     
     cols = "(" + " ,".join(str(st) for st in df.columns) + ")"
@@ -151,7 +151,7 @@ async def sync_raw_table():
             pnl = (row['sell_price'] - row['buy_price']) * row['quantity']
             await client.execute(
                 "INSERT INTO settled_trades (ticker, buy_date, sell_date, buy_price, sell_price, quantity,realized_pnl) VALUES (?, ?, ?, ?, ?, ?,?)",
-                [row['ticker'], str(row['buy_date']), str(row['sell_date']), row['buy_price'], row['sell_price'], row['quantity'], pnl]
+                [row['ticker'], row['buy_date'], row['sell_date'], row['buy_price'], row['sell_price'], row['quantity'], pnl]
             )
 
         # Update the current_holdings table based on the new raw_trades data
@@ -179,10 +179,32 @@ async def clear_update_hold_table(client, raw_df):
     old_hold_dict = old_hold_df.set_index('ticker').to_dict(orient = 'index')
     raw_df = raw_df.dropna()
 
-    new_hold_df = raw_df.groupby('ticker').agg(
-        quantity=('quantity', 'sum'),
-        average_price=('price', 'mean')
-    ).reset_index()
+    # new_hold_df = raw_df.groupby('ticker').agg(
+    #     quantity=('quantity', 'sum'),
+    #     average_price=('price', 'mean')
+    # ).reset_index()
+    #Just modification to above commented code
+    if raw_df.empty:
+        new_hold_df = pd.DataFrame(columns=['ticker', 'quantity', 'average_price'])
+    else:
+        raw_df = raw_df.copy()
+        raw_df['_weighted_cost'] = raw_df['price'] * raw_df['quantity']
+
+        grouped = raw_df.groupby('ticker', as_index=False).agg(
+            quantity=('quantity', 'sum'),
+            weighted_cost=('_weighted_cost', 'sum'),
+        )
+
+        grouped['average_price'] = grouped.apply(
+            lambda r: (r['weighted_cost'] / r['quantity']) if r['quantity'] != 0 else 0.0,
+            axis=1,
+        )
+
+        new_hold_df = pd.DataFrame({
+            'ticker': grouped['ticker'],
+            'quantity': grouped['quantity'].astype(float),
+            'average_price': grouped['average_price'].astype(float),
+        })
 
     #Update holdings data with new_hold_df.
     dels,ins,ups = [], [],[]
@@ -216,7 +238,7 @@ async def clear_update_hold_table(client, raw_df):
     #Update stock_cat table for new ticks.
     for tick in ins:
         ti = str(tick).upper()
-        await client.execute("INSERT OR REPLACE INTO stock_cat (ticker,category, y_symbol VALUES (?, ?,?))", [ti, 'EQ_NOT_FF',f'{ti}.NS'])
+        await client.execute("INSERT OR REPLACE INTO stock_cat (ticker,category, y_symbol) VALUES (?, ?,?)", [ti, 'EQ_NOT_FF',f'{ti}.NS'])
 
     kk_log = f"Updated current_holdings table with {len(ins+dels+ups)} records.<br>"
     in_tiks = ', '.join(ins) or "Nil"
