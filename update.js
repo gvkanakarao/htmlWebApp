@@ -1,10 +1,11 @@
-const BACKEND_URL = "https://stock-tracker-api-7snp.onrender.com";
+const BACKEND_URL = "http://127.0.0.1:8000";
 
 const form_upload = document.getElementById("syncForm");
 const form_download = document.getElementById("downloadForm");
 const syncDataBtn = document.getElementById("syncDataBtn");
 const syncLog = document.getElementById("sync_log");
 const upload_button = document.getElementById("upload_button");
+
 
 //Load the category table on page load
 const catDetails = document.getElementById("catDetails");
@@ -30,9 +31,9 @@ catDetails.addEventListener("toggle", async () => {
 
 form_upload.addEventListener("submit", async (event) => {
   event.preventDefault(); // Stop browser from navigating away
+  upload_button.innerHTML = "Updating....";
 
   const formData = new FormData(form_upload);
-  upload_button.innerHTML = "Updating....";
 
   try {
     const response = await fetch(`${BACKEND_URL}/upload-table`, {
@@ -217,12 +218,12 @@ function add_ETF_table(x) {
         (row, index) => `
           <tr>
           <td>${row["ETF"]}</td>
-          <td>${row["nav"]}</td>
-          <td>${row["price"]}</td>
-          <td>${row["avg_prem"]}</td>
-          <td>${row["median_prem"]}</td>
-          <td>${row["latest_prem"]}</td>
-          <td>${row["updated_on"]}</td>
+          <td>${row["NAV"]}</td>
+          <td>${row["Price"]}</td>
+          <td>${row["Avg_Premium"]}</td>
+          <td>${row["Median_Premium"]}</td>
+          <td>${row["Latest_Prem"]}</td>
+          <td>${row["last_updated"]}</td>
         </tr>`,
       )
       .join("");
