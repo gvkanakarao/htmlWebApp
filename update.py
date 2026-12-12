@@ -151,7 +151,7 @@ async def sync_raw_table():
             pnl = (row['sell_price'] - row['buy_price']) * row['quantity']
             await client.execute(
                 "INSERT INTO settled_trades (ticker, buy_date, sell_date, buy_price, sell_price, quantity,realized_pnl) VALUES (?, ?, ?, ?, ?, ?,?)",
-                [row['ticker'], row['buy_date'], row['sell_date'], row['buy_price'], row['sell_price'], row['quantity'], pnl]
+                [row['ticker'], str(row['buy_date']), str(row['sell_date']), row['buy_price'], row['sell_price'], row['quantity'], pnl]
             )
 
         # Update the current_holdings table based on the new raw_trades data
