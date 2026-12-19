@@ -30,6 +30,14 @@ async def update_ff_data(client):
                 "UPDATE current_holdings SET ff_string = ? WHERE ticker = ?",
                 [ff_string, tick]
             )
+        refresh_comment = "FF @ " + pd.Timestamp.now(tz="Asia/Kolkata").strftime("%d-%m-%Y %H:%M")
+        await client.execute(
+                """
+                INSERT INTO app_metadata (key, value) VALUES ('last_ff_refresh_date', ?)
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value
+                """,
+                [refresh_comment],
+            )
 
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
