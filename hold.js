@@ -277,6 +277,8 @@ if (ffButton) {
       if (!res.ok) {
         throw new Error(`FF Refresh failed (${res.status})`);
       }
+      clearCards();
+      holdings_data();
       alert(`Upadated FF data`);
     } catch (err) {
       alert(`FF refresh error: ${err.message}`);
