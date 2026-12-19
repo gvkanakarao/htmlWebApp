@@ -1,4 +1,17 @@
 #this function is used in market_data.py file and subsequently used in hold.py
+@app.post("/api/refresh-ff-data")
+async def api_refresh_ff_data():
+    client = None
+    try:
+        client = get_db_client()
+        result = await update_ff_data(client)
+        return {"status": "ok", **result}
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=fFF refresh failed: {exc}")
+    finally:
+        if client is not None:
+            await client.close()
+            
 async def update_ff_data(client):
     try:
         res = await client.execute("""SELECT c.ticker FROM current_holdings AS c
