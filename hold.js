@@ -1,3 +1,4 @@
+// const BACKEND_URL = "http://127.0.0.1:8000";
 const BACKEND_URL = "https://stock-tracker-api-7snp.onrender.com";
 
 const mktButton = document.getElementById("Mkt_button");
@@ -129,7 +130,12 @@ function appendCards(cards, card_id) {
   container.insertAdjacentHTML("beforeend", list.map(createStockCard).join(""));
 }
 function clearCards() {
-  card_ids = ["cards-list_FF", "cards-list_nFF", "cards-list_MF"];
+  card_ids = [
+    "cards-list_FF",
+    "cards-list_nFF",
+    "cards-list_MF",
+    "cards-list-celi",
+  ];
   for (const card_id of card_ids) {
     const container = document.getElementById(card_id);
     if (container) {
@@ -167,9 +173,11 @@ function addCards(tick_list) {
   let no_FF = 0;
   let no_nFF = 0;
   let no_MF = 0;
+  let no_celi = 0;
   let inv_FF = 0;
   let inv_nFF = 0;
   let inv_MF = 0;
+  let inv_celi = 0;
 
   for (const row of tick_list) {
     let cats = row[13];
@@ -194,19 +202,25 @@ function addCards(tick_list) {
       appendCards(new_card, "cards-list_MF");
       no_MF += 1;
       inv_MF += row[2] * row[1];
+    } else if (cats == "CELI") {
+      appendCards(new_card, "cards-list-celi");
+      no_celi += 1;
+      inv_celi += row[2] * row[1];
     } else {
       appendCards(new_card, "cards-list_nFF");
       no_nFF += 1;
       inv_nFF += row[2] * row[1];
     }
   }
-  let invested = inv_FF + inv_MF + inv_nFF;
+  let invested = inv_FF + inv_MF + inv_nFF + inv_celi;
   document.getElementById("FF_head").innerHTML =
     `Expand for FF, ${no_FF} Invested: Rs ${(inv_FF / 1e5).toFixed(2)} Lakhs --> ${((100 * inv_FF) / invested).toFixed(0)}%`;
   document.getElementById("nFF_head").innerHTML =
     `Expand for non-FF, ${no_nFF} Invested: Rs ${(inv_nFF / 1e5).toFixed(2)} Lakhs  --> ${((100 * inv_nFF) / invested).toFixed(0)}%`;
   document.getElementById("MF_head").innerHTML =
     `Expand for MF_ETF, ${no_MF} Invested: Rs ${(inv_MF / 1e5).toFixed(2)} Lakhs  --> ${((100 * inv_MF) / invested).toFixed(0)}%`;
+  document.getElementById("celi_head").innerHTML =
+    `Expand for CELINA, ${no_celi} Invested: Rs ${(inv_celi / 1e5).toFixed(2)} Lakhs  --> ${((100 * inv_celi) / invested).toFixed(0)}%`;
 }
 
 function add_top_metrics_labels(metrics, mkt, ff) {
@@ -277,13 +291,12 @@ if (ffButton) {
       if (!res.ok) {
         throw new Error(`FF Refresh failed (${res.status})`);
       }
+      alert(`Upadated FF data`);
       clearCards();
       holdings_data();
-      alert(`Upadated FF data`);
     } catch (err) {
       alert(`FF refresh error: ${err.message}`);
     } finally {
-
       ffButton.disabled = false;
       ffButton.innerHTML = originalHtml;
     }
