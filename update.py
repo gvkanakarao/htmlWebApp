@@ -109,7 +109,7 @@ def sync_data(raw_df):
     settle_df = pd.DataFrame(settled, columns = ["ticker","buy_date","sell_date","buy_price","sell_price","quantity"])   
     # tr_id_del = raw_df.loc[sell_delete + buy_delete, 'trade_id'].tolist()
     tr_id_del = set(sell_delete + buy_delete)
-    print(f'trade_id:{buy_update.keys()}, qty:{buy_update_values()}')
+    print(f'trade_id:{buy_update.keys()}, qty:{buy_update.values()}')
     # raw_df['qty'] = raw_df['trade_id'].map(buy_update).fillna(raw_df['qty'])
 #     tr_id_upd = {
 #     raw_df.at[idx, 'trade_id']: qty 
