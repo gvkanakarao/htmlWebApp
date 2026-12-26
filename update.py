@@ -253,7 +253,10 @@ async def clear_update_hold_table(client, raw_df):
 @app.get("/get-cat-table")
 async def show_category_data():
     client = get_db_client()
-    query = f"SELECT * FROM stock_cat ORDER BY category, ticker"
+    query = '''SELECT cat.* FROM stock_cat as cat 
+                LEFT JOIN current_holdings as h ON cat.ticker = h.ticker
+                ORDER BY cat.ticker
+    '''
 
     try:
         res = await client.execute(query)
