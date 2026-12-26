@@ -108,8 +108,10 @@ def sync_data(raw_df):
 
     settle_df = pd.DataFrame(settled, columns = ["ticker","buy_date","sell_date","buy_price","sell_price","quantity"])   
     tr_id_del = raw_df.loc[sell_delete + buy_delete, 'trade_id'].tolist()
-    raw_df['qty'] = raw_df['trade_id'].map(buy_update).fillna(raw_df['qty'])
-    #tr_id_upd = list(buy_update.keys())
+#     tr_id_upd = {
+#     raw_df.at[idx, 'trade_id']: qty 
+#     for idx, qty in buy_update.items()
+# }
     return tr_id_del, buy_update, settle_df, errors
 
 #This will be called when pressed sync button
